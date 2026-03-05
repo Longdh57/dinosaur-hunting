@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Dinosaur Hunting</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Mission Select Screen -->
+  <div id="missionSelectScreen" class="mission-select-screen hidden">
+    <h1 class="mission-select-title">Choose Your Mission</h1>
+    <div id="missionSelectPanels" class="mission-panels"></div>
+  </div>
+
+  <!-- Mission Modal -->
+  <div id="missionModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="missionTitle">Your Mission</h2>
+      <ul id="missionList"></ul>
+      <button id="startBtn">Start Hunt</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victoryModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="victoryTitle">Victory!</h2>
+      <ul id="victoryList"></ul>
+      <button id="restartBtn">Hunt Again</button>
+    </div>
+  </div>
+
+  <!-- Defeat Modal -->
+  <div id="defeatModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="defeatTitle">Defeated!</h2>
+      <ul id="defeatList"></ul>
+      <button id="retryBtn">Try Again</button>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/entity.js"></script>
+  <script src="js/registry.js"></script>
+  <script src="js/modal.js"></script>
+  <script src="js/mission.js"></script>
+  <script src="js/missions/classic.js"></script>
+  <script src="js/missions/time-attack.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
