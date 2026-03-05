@@ -18,9 +18,10 @@ class GameEngine {
 
     // Spider state
     this._spiderImg = null;
-    this._spider = null;       // { x, y, vx, vy, radius }
+    this._spiders = [];        // array of { x, y, vx, vy, radius }
     this._spiderClicks = 0;
     this._spiderBiteSound = new Audio("oi-bi-nhen-can-roi.mp3");
+    this._victorySound = new Audio("chuc-mung-ban-da-hoan-thanh-nhiem-vu.mp3");
   }
 
   init() {
@@ -50,8 +51,9 @@ class GameEngine {
   startPlaying() {
     this.gameStatus = "PLAYING";
     this.activeMission.spawnDinos();
-    this._spawnSpider();
+    this._spiders = [];
     this._spiderClicks = 0;
+    for (let i = 0; i < 3; i++) this._spawnSpider();
     this.modalManager.hideAll();
     this._bgMusic.currentTime = 0;
     this._bgMusic.play();
@@ -62,6 +64,8 @@ class GameEngine {
   triggerVictory() {
     this.gameStatus = "VICTORY";
     this._bgMusic.pause();
+    this._victorySound.currentTime = 0;
+    this._victorySound.play();
     this.modalManager.showVictory(
       this.activeMission.getVictoryContent(),
       () => this.restart()
@@ -177,9 +181,9 @@ class GameEngine {
   _handlePointerDown(x, y) {
     if (this.gameStatus !== "PLAYING" || !this.activeMission) return;
 
-    // Check spider first — it takes priority over dinos
-    const sp = this._spider;
-    if (sp && distance(x, y, sp.x, sp.y) <= sp.radius * 1.2) {
+    // Check spiders first — they take priority over dinos
+    const sp = this._spiders.find(s => distance(x, y, s.x, s.y) <= s.radius * 1.2);
+    if (sp) {
       this._spiderClicks++;
       if (this._spiderClicks > 3) {
         this.gameStatus = "DEFEAT";
@@ -222,77 +226,73 @@ class GameEngine {
     const r = 28;
     const speed = randomFloat(70, 130);
     const angle = randomFloat(0, Math.PI * 2);
-    this._spider = {
+    this._spiders.push({
       x: randomFloat(r + 10, this.canvasW - r - 10),
       y: randomFloat(r + 10, this.canvasH - r - 10),
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       radius: r,
-    };
+    });
   }
 
   _updateSpider(dt) {
-    const s = this._spider;
-    if (!s) return;
+    for (const s of this._spiders) {
+      s.vx += randomFloat(-WANDER_JITTER, WANDER_JITTER) * dt;
+      s.vy += randomFloat(-WANDER_JITTER, WANDER_JITTER) * dt;
 
-    s.vx += randomFloat(-WANDER_JITTER, WANDER_JITTER) * dt;
-    s.vy += randomFloat(-WANDER_JITTER, WANDER_JITTER) * dt;
+      const maxSpeed = 130 * 1.2;
+      const speed = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+      if (speed > maxSpeed) {
+        s.vx = (s.vx / speed) * maxSpeed;
+        s.vy = (s.vy / speed) * maxSpeed;
+      }
 
-    const maxSpeed = 130 * 1.2;
-    const speed = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
-    if (speed > maxSpeed) {
-      s.vx = (s.vx / speed) * maxSpeed;
-      s.vy = (s.vy / speed) * maxSpeed;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+
+      const r = s.radius;
+      if (s.x - r < 0)             { s.x = r;                s.vx =  Math.abs(s.vx); }
+      if (s.x + r > this.canvasW)  { s.x = this.canvasW - r; s.vx = -Math.abs(s.vx); }
+      if (s.y - r < 0)             { s.y = r;                s.vy =  Math.abs(s.vy); }
+      if (s.y + r > this.canvasH)  { s.y = this.canvasH - r; s.vy = -Math.abs(s.vy); }
     }
-
-    s.x += s.vx * dt;
-    s.y += s.vy * dt;
-
-    const r = s.radius;
-    if (s.x - r < 0)             { s.x = r;                s.vx =  Math.abs(s.vx); }
-    if (s.x + r > this.canvasW)  { s.x = this.canvasW - r; s.vx = -Math.abs(s.vx); }
-    if (s.y - r < 0)             { s.y = r;                s.vy =  Math.abs(s.vy); }
-    if (s.y + r > this.canvasH)  { s.y = this.canvasH - r; s.vy = -Math.abs(s.vy); }
   }
 
   _drawSpider(ctx) {
-    const s = this._spider;
     const img = this._spiderImg;
-    if (!s) return;
+    const remaining = 3 - this._spiderClicks;
+    const color = remaining === 0 ? "#e74c3c" : remaining === 1 ? "#e67e22" : "#f1c40f";
+    const label = remaining === 0 ? "DANGER!" : `${remaining} left`;
 
-    ctx.save();
-    const drawSize = s.radius * 2.2;
+    for (const s of this._spiders) {
+      ctx.save();
+      const drawSize = s.radius * 2.2;
 
-    if (img) {
-      ctx.drawImage(img, s.x - drawSize / 2, s.y - drawSize / 2, drawSize, drawSize);
-    } else {
-      // Fallback: draw a dark circle
-      ctx.fillStyle = "#2c2c2c";
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-      ctx.fill();
+      if (img) {
+        ctx.drawImage(img, s.x - drawSize / 2, s.y - drawSize / 2, drawSize, drawSize);
+      } else {
+        ctx.fillStyle = "#2c2c2c";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (this._spiderClicks > 0) {
+        ctx.font = "bold 12px sans-serif";
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = "rgba(0,0,0,0.65)";
+        ctx.beginPath();
+        ctx.roundRect(s.x - tw / 2 - 6, s.y - s.radius - 26, tw + 12, 20, 4);
+        ctx.fill();
+
+        ctx.fillStyle = color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, s.x, s.y - s.radius - 16);
+      }
+
+      ctx.restore();
     }
-
-    // Danger indicator above spider based on click count
-    if (this._spiderClicks > 0) {
-      const remaining = 3 - this._spiderClicks;
-      const color = remaining === 0 ? "#e74c3c" : remaining === 1 ? "#e67e22" : "#f1c40f";
-      const label = remaining === 0 ? "DANGER!" : `${remaining} left`;
-
-      ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.font = "bold 12px sans-serif";
-      const tw = ctx.measureText(label).width;
-      ctx.beginPath();
-      ctx.roundRect(s.x - tw / 2 - 6, s.y - s.radius - 26, tw + 12, 20, 4);
-      ctx.fill();
-
-      ctx.fillStyle = color;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, s.x, s.y - s.radius - 16);
-    }
-
-    ctx.restore();
   }
 
   _drawBackground(ctx, w, h) {
