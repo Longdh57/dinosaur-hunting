@@ -17,6 +17,7 @@ const Game = (() => {
   // Preloaded Image objects keyed by type id
   const DINO_IMAGES = {};
   let BG_IMAGE = null;
+  let _bgCanvas = null; // Off-screen canvas with pre-rendered background
 
   /** Load all images (dinos + background), returns a Promise that resolves when all are ready */
   function preloadImages() {
@@ -222,26 +223,39 @@ const Game = (() => {
   // ──────────────────────────────────────────────
   // RENDERING
   // ──────────────────────────────────────────────
+
+  /** Pre-render the background image onto an off-screen canvas at the given logical pixel size */
+  function renderBgToOffscreen(w, h) {
+    if (!BG_IMAGE) return;
+    _bgCanvas = document.createElement("canvas");
+    _bgCanvas.width = w;
+    _bgCanvas.height = h;
+    const offCtx = _bgCanvas.getContext("2d");
+
+    const imgAspect = BG_IMAGE.width / BG_IMAGE.height;
+    const canvasAspect = w / h;
+    let sx, sy, sw, sh;
+    if (canvasAspect > imgAspect) {
+      sw = BG_IMAGE.width;
+      sh = BG_IMAGE.width / canvasAspect;
+      sx = 0;
+      sy = (BG_IMAGE.height - sh) / 2;
+    } else {
+      sh = BG_IMAGE.height;
+      sw = BG_IMAGE.height * canvasAspect;
+      sx = (BG_IMAGE.width - sw) / 2;
+      sy = 0;
+    }
+    offCtx.drawImage(BG_IMAGE, sx, sy, sw, sh, 0, 0, w, h);
+  }
+
   function drawBackground(ctx, w, h) {
-    if (BG_IMAGE) {
-      // Cover the canvas while preserving aspect ratio (like CSS background-size: cover)
-      const imgAspect = BG_IMAGE.width / BG_IMAGE.height;
-      const canvasAspect = w / h;
-      let sx, sy, sw, sh;
-      if (canvasAspect > imgAspect) {
-        // Canvas is wider — crop top/bottom of image
-        sw = BG_IMAGE.width;
-        sh = BG_IMAGE.width / canvasAspect;
-        sx = 0;
-        sy = (BG_IMAGE.height - sh) / 2;
-      } else {
-        // Canvas is taller — crop left/right of image
-        sh = BG_IMAGE.height;
-        sw = BG_IMAGE.height * canvasAspect;
-        sx = (BG_IMAGE.width - sw) / 2;
-        sy = 0;
-      }
-      ctx.drawImage(BG_IMAGE, sx, sy, sw, sh, 0, 0, w, h);
+    if (_bgCanvas) {
+      ctx.drawImage(_bgCanvas, 0, 0);
+    } else if (BG_IMAGE) {
+      // Fallback: build the off-screen canvas if not yet available
+      renderBgToOffscreen(w, h);
+      if (_bgCanvas) ctx.drawImage(_bgCanvas, 0, 0);
     } else {
       // Fallback gradient if image not loaded
       const skyH = h * 0.55;
@@ -415,6 +429,7 @@ const Game = (() => {
 
   function handleResize(canvas, state) {
     const ctx = setupCanvas(canvas, state);
+    renderBgToOffscreen(state.canvasW, state.canvasH);
     // Clamp dinos into new bounds
     for (const d of state.dinos) {
       d.x = clamp(d.x, d.radius, state.canvasW - d.radius);
@@ -512,6 +527,7 @@ const Game = (() => {
 
     // Preload dino images, then set up the game
     preloadImages().then(() => {
+      renderBgToOffscreen(_state.canvasW, _state.canvasH);
       attachInputListeners(canvas, _state);
 
       window.addEventListener("resize", () => {
